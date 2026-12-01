@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Getting Started — demo docs</title>
+    <meta name="docs-review:page" content="getting-started" />
+    <meta name="docs-review:context" content="pr-8" />
+    <meta name="docs-review:commit" content="abc1234" />
+    <style>
+      body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: #1f2328; background: #fff; transition: margin-right 0.2s; }
+      main { max-width: 680px; padding: 32px 24px; }
+      /* Make room for the review panel when it is open. */
+      @media (min-width: 768px) {
+        html[data-docs-review='open'] body { margin-right: var(--docs-review-width); }
+      }
+    </style>
+    <script async src="http://localhost:4101/review.js" data-project="demo" data-api="http://localhost:4102"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Getting Started</h1>
+      <p id="intro">grist-kit is a toolkit for building custom widgets on top of Grist documents. It handles the plumbing so you can focus on your widget's UI.</p>
+      <h2>Installation</h2>
+      <p id="install">Install the package with your favorite package manager. You will need Node 18 or later. Then import the client in your widget entry point.</p>
+      <p id="connect">Call <code>connect()</code> once when the widget loads. It returns a client that keeps the table in sync with the document as rows change.</p>
+    </main>
+  </body>
+</html>
