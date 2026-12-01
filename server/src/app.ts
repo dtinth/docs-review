@@ -10,7 +10,8 @@
 
 import { type Context, Hono } from 'hono'
 import type { Identity, IdTokenVerifier, Sessions } from './auth'
-import { type GristStore, type NewThread, normalizeOrigin } from './store'
+import { isAllowedOrigin, normalizeOrigin } from './origins'
+import type { GristStore, NewThread } from './store'
 
 export type AppOptions = {
   store: GristStore
@@ -88,7 +89,7 @@ export function createApp(options: AppOptions) {
     }
     const origins = await store.origins(project)
     if (!origins) throw new HttpError(404, 'no-project', `Unknown project ${project}`)
-    if (!origins.includes(origin)) throw new HttpError(403, 'origin', `${origin} is not allowed for ${project}`)
+    if (!isAllowedOrigin(origins, origin)) throw new HttpError(403, 'origin', `${origin} is not allowed for ${project}`)
     if (!(await store.isMember(project, identity.email))) {
       return c.json(
         { error: 'not-member', message: `${identity.email} is not on the reviewer list`, email: identity.email },
@@ -116,7 +117,7 @@ export function createApp(options: AppOptions) {
     const project = c.req.param('project')
     const origins = await store.origins(project)
     const origin = c.req.header('Origin')
-    const allowed = origin && origins?.includes(normalizeOrigin(origin)) ? origin : null
+    const allowed = origin && origins && isAllowedOrigin(origins, origin) ? origin : null
     if (origin && !allowed) return c.json({ error: 'origin', message: 'Origin not allowed' }, 403)
     const cors = allowed ? corsHeaders(allowed) : {}
     if (c.req.method === 'OPTIONS') return c.body(null, 204, cors)

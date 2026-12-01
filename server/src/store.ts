@@ -2,6 +2,7 @@
 // own; project and member lists are cached briefly to save round trips.
 
 import { gristDoc, type Read } from 'grist-kit'
+import { normalizeOrigin } from './origins'
 import type { Schema } from './schema'
 
 export type AnchorInput = { quote: string; prefix: string; suffix: string }
@@ -189,10 +190,6 @@ export class GristStore {
       await this.doc.table('Threads').delete([thread.id])
     }
   }
-}
-
-export function normalizeOrigin(origin: string): string {
-  return origin.trim().replace(/\/+$/, '')
 }
 
 /** Project id → allowed origins (one per line or space-separated in the Origins cell). */

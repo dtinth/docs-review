@@ -43,13 +43,13 @@ cd server
 GRIST_DOC_URL=https://grist.example.com/api/docs/<docId> GRIST_API_KEY=<key> bun src/setup-grist.ts
 ```
 
-| Table        | Columns                                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Projects** | `Project` (id used in `data-project`), `Origins` (sites allowed to embed the widget, one per line, e.g. `https://docs.dt.in.th`)                                 |
-| **Members**  | `Project` (a project id, or `*` for all projects), `Email` (Google account allowed to review)                                                                    |
-| **Threads**  | `Project`, `Page`, `Context`, `Commit`, `Url`, `Status` (`open`/`resolved`), `Suggestion` (replacement text, empty for plain comments), `CreatedBy`, `CreatedAt` |
-| **Anchors**  | `Thread` → Threads, `Context`, `Quote`, `Prefix`, `Suffix`, `Commit`, `CreatedBy`, `CreatedAt`                                                                   |
-| **Messages** | `Thread` → Threads, `Author` (email, or e.g. `agent:claude`), `AuthorName`, `Body`, `CreatedAt`                                                                  |
+| Table        | Columns                                                                                                                                                                                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Projects** | `Project` (id used in `data-project`), `Origins` (sites allowed to embed the widget, one per line, e.g. `https://docs.dt.in.th`; one `*` in the host matches within a single DNS label, for per-PR preview hosts like `https://mysite--pr-*.web.app`) |
+| **Members**  | `Project` (a project id, or `*` for all projects), `Email` (Google account allowed to review)                                                                                                                                                         |
+| **Threads**  | `Project`, `Page`, `Context`, `Commit`, `Url`, `Status` (`open`/`resolved`), `Suggestion` (replacement text, empty for plain comments), `CreatedBy`, `CreatedAt`                                                                                      |
+| **Anchors**  | `Thread` → Threads, `Context`, `Quote`, `Prefix`, `Suffix`, `Commit`, `CreatedBy`, `CreatedAt`                                                                                                                                                        |
+| **Messages** | `Thread` → Threads, `Author` (email, or e.g. `agent:claude`), `AuthorName`, `Body`, `CreatedAt`                                                                                                                                                       |
 
 Reading also requires sign-in; only people listed in **Members** can see or write comments.
 
