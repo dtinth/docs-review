@@ -32,7 +32,10 @@ export function readConfig(script: HTMLScriptElement): Config {
     page: meta('page') || location.pathname,
     context: meta('context') ?? '',
     commit: meta('commit') ?? '',
-    colorScheme: script.dataset.colorScheme === 'dark' || script.dataset.colorScheme === 'light' ? script.dataset.colorScheme : null,
+    colorScheme:
+      script.dataset.colorScheme === 'dark' || script.dataset.colorScheme === 'light'
+        ? script.dataset.colorScheme
+        : null,
     root: document.querySelector('[data-docs-review-root]') ?? document.querySelector('main') ?? document.body,
   }
 }

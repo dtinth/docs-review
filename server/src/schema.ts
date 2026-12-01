@@ -59,12 +59,7 @@ export function gristTableDefinitions() {
       id: colId,
       fields: {
         label: colId,
-        type:
-          spec.type === 'Ref'
-            ? `Ref:${spec.table}`
-            : spec.type === 'DateTime'
-              ? 'DateTime:UTC'
-              : spec.type,
+        type: spec.type === 'Ref' ? `Ref:${spec.table}` : spec.type === 'DateTime' ? 'DateTime:UTC' : spec.type,
         ...(spec.choices ? { widgetOptions: JSON.stringify({ choices: spec.choices }) } : {}),
       },
     })),

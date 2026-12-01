@@ -45,7 +45,9 @@ export function saveSession(api: string, session: Session | null) {
   try {
     if (session) localStorage.setItem(storageKey(api), JSON.stringify(session))
     else localStorage.removeItem(storageKey(api))
-  } catch {}
+  } catch {
+    // Storage can be blocked; the reader then signs in once per page load.
+  }
 }
 
 export class Api {
@@ -120,7 +122,11 @@ export function signInWithPopup(signinUrl: string, api: string, project: string)
       if (event.source !== popup || event.origin !== url.origin) return
       const data = event.data as { type?: string; session?: Session }
       if (data?.type === 'docs-review:ready') popup.postMessage({ type: 'docs-review:hello' }, url.origin)
-      if (data?.type === 'docs-review:session' && data.session) finish(() => resolve(data.session!))
+      const session = data?.type === 'docs-review:session' ? data.session : undefined
+      if (session) {
+        popup.postMessage({ type: 'docs-review:received' }, url.origin)
+        finish(() => resolve(session))
+      }
     }
     const timer = setInterval(() => {
       if (popup.closed) finish(() => reject(new Error('Sign-in was cancelled')))

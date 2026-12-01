@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, expect, test } from 'bun:test'
 import { createApp } from '../src/app'
 import { firebaseVerifier, Sessions } from '../src/auth'
 import { setupGrist } from '../src/setup-grist'
-import { GristStore } from '../src/store'
+import { GristStore, type Thread } from '../src/store'
 
 const GRIST = process.env.GRIST_TEST_URL ?? 'http://localhost:8484'
 const FIREBASE_PROJECT = 'demo-docs-review'
@@ -36,7 +36,9 @@ beforeAll(async () => {
   expect(await setupGrist(docUrl)).toEqual([])
   await grist('/tables/Projects/records', {
     method: 'POST',
-    body: JSON.stringify({ records: [{ fields: { Project: 'grist-kit', Origins: `${DOCS}\nhttp://localhost:3000/` } }] }),
+    body: JSON.stringify({
+      records: [{ fields: { Project: 'grist-kit', Origins: `${DOCS}\nhttp://localhost:3000/` } }],
+    }),
   })
   await grist('/tables/Members/records', {
     method: 'POST',
@@ -104,17 +106,49 @@ test('session exchange checks popup origin, docs origin, token and allowlist', a
   const post = (headers: Record<string, string>, json: unknown) =>
     request('/api/session', { method: 'POST', headers, json })
 
-  expect((await post({ Origin: DOCS }, { idToken: idToken('alice@example.com'), project: 'grist-kit', origin: DOCS })).status).toBe(403)
-  expect((await post({ Origin: WIDGET }, { idToken: idToken('alice@example.com'), project: 'grist-kit', origin: 'https://evil.example' })).status).toBe(403)
-  expect((await post({ Origin: WIDGET }, { idToken: idToken('alice@example.com', { aud: 'other' }), project: 'grist-kit', origin: DOCS })).status).toBe(401)
-  expect((await post({ Origin: WIDGET }, { idToken: idToken('alice@example.com', { email_verified: false }), project: 'grist-kit', origin: DOCS })).status).toBe(401)
-  expect((await post({ Origin: WIDGET }, { idToken: idToken('alice@example.com'), project: 'nope', origin: DOCS })).status).toBe(404)
+  expect(
+    (await post({ Origin: DOCS }, { idToken: idToken('alice@example.com'), project: 'grist-kit', origin: DOCS }))
+      .status,
+  ).toBe(403)
+  expect(
+    (
+      await post(
+        { Origin: WIDGET },
+        { idToken: idToken('alice@example.com'), project: 'grist-kit', origin: 'https://evil.example' },
+      )
+    ).status,
+  ).toBe(403)
+  expect(
+    (
+      await post(
+        { Origin: WIDGET },
+        { idToken: idToken('alice@example.com', { aud: 'other' }), project: 'grist-kit', origin: DOCS },
+      )
+    ).status,
+  ).toBe(401)
+  expect(
+    (
+      await post(
+        { Origin: WIDGET },
+        { idToken: idToken('alice@example.com', { email_verified: false }), project: 'grist-kit', origin: DOCS },
+      )
+    ).status,
+  ).toBe(401)
+  expect(
+    (await post({ Origin: WIDGET }, { idToken: idToken('alice@example.com'), project: 'nope', origin: DOCS })).status,
+  ).toBe(404)
 
-  const notMember = await post({ Origin: WIDGET }, { idToken: idToken('mallory@example.com'), project: 'grist-kit', origin: DOCS })
+  const notMember = await post(
+    { Origin: WIDGET },
+    { idToken: idToken('mallory@example.com'), project: 'grist-kit', origin: DOCS },
+  )
   expect(notMember.status).toBe(403)
   expect(await notMember.json()).toMatchObject({ error: 'not-member', email: 'mallory@example.com' })
 
-  const ok = await post({ Origin: WIDGET }, { idToken: idToken('ALICE@example.com'), project: 'grist-kit', origin: `${DOCS}/` })
+  const ok = await post(
+    { Origin: WIDGET },
+    { idToken: idToken('ALICE@example.com'), project: 'grist-kit', origin: `${DOCS}/` },
+  )
   expect(ok.status).toBe(200)
   expect(ok.headers.get('Access-Control-Allow-Origin')).toBe(WIDGET)
   const session = (await ok.json()) as { email: string; expiresAt: number }
@@ -126,13 +160,20 @@ test('project routes need an allowed origin, a session and membership', async ()
   const request = setup()
   const alice = await signIn(request, 'alice@example.com')
 
-  const preflight = await request('/api/projects/grist-kit/threads', { method: 'OPTIONS', headers: { Origin: 'http://localhost:3000' } })
+  const preflight = await request('/api/projects/grist-kit/threads', {
+    method: 'OPTIONS',
+    headers: { Origin: 'http://localhost:3000' },
+  })
   expect(preflight.status).toBe(204)
   expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:3000')
 
-  expect((await request('/api/projects/grist-kit/me', { headers: { ...alice, Origin: 'https://evil.example' } })).status).toBe(403)
+  expect(
+    (await request('/api/projects/grist-kit/me', { headers: { ...alice, Origin: 'https://evil.example' } })).status,
+  ).toBe(403)
   expect((await request('/api/projects/grist-kit/me', { headers: { Origin: DOCS } })).status).toBe(401)
-  expect((await request('/api/projects/grist-kit/me', { headers: { Origin: DOCS, Authorization: 'Bearer junk' } })).status).toBe(401)
+  expect(
+    (await request('/api/projects/grist-kit/me', { headers: { Origin: DOCS, Authorization: 'Bearer junk' } })).status,
+  ).toBe(401)
   const me = await request('/api/projects/grist-kit/me', { headers: alice })
   expect(me.status).toBe(200)
   expect(me.headers.get('Access-Control-Allow-Origin')).toBe(DOCS)
@@ -164,7 +205,7 @@ test('threads: create, reply, resolve, delete', async () => {
     },
   })
   expect(created.status).toBe(201)
-  const { thread } = (await created.json()) as any
+  const { thread } = await body(created)
   expect(thread).toMatchObject({
     page,
     context: 'pr-8',
@@ -180,29 +221,50 @@ test('threads: create, reply, resolve, delete', async () => {
     headers: owner,
     json: { body: 'Agreed' },
   })
-  const replied = ((await reply.json()) as any).thread
-  expect(replied.messages.map((m: any) => m.body)).toEqual(['Node 18 is EOL', 'Agreed'])
+  const replied = (await body(reply)).thread
+  expect(replied.messages.map(m => m.body)).toEqual(['Node 18 is EOL', 'Agreed'])
 
   const resolved = await request(`/api/projects/grist-kit/threads/${thread.id}`, {
     method: 'PATCH',
     headers: owner,
     json: { status: 'resolved' },
   })
-  expect(((await resolved.json()) as any).thread.status).toBe('resolved')
+  expect((await body(resolved)).thread.status).toBe('resolved')
 
   const list = await request(`/api/projects/grist-kit/threads?page=${encodeURIComponent(page)}`, { headers: alice })
-  expect(((await list.json()) as any).threads).toHaveLength(1)
+  expect((await body(list)).threads).toHaveLength(1)
 
   // Only your own messages; deleting the last message deletes the thread.
-  const ownerMessage = replied.messages[1].id
-  const aliceMessage = thread.messages[0].id
-  expect((await request(`/api/projects/grist-kit/threads/${thread.id}/messages/${ownerMessage}`, { method: 'DELETE', headers: alice })).status).toBe(403)
-  expect((await request(`/api/projects/grist-kit/threads/${thread.id}/messages/${ownerMessage}`, { method: 'DELETE', headers: owner })).status).toBe(200)
-  expect((await request(`/api/projects/grist-kit/threads/${thread.id}/messages/${aliceMessage}`, { method: 'DELETE', headers: alice })).status).toBe(200)
+  const ownerMessage = replied.messages[1]!.id
+  const aliceMessage = thread.messages[0]!.id
+  expect(
+    (
+      await request(`/api/projects/grist-kit/threads/${thread.id}/messages/${ownerMessage}`, {
+        method: 'DELETE',
+        headers: alice,
+      })
+    ).status,
+  ).toBe(403)
+  expect(
+    (
+      await request(`/api/projects/grist-kit/threads/${thread.id}/messages/${ownerMessage}`, {
+        method: 'DELETE',
+        headers: owner,
+      })
+    ).status,
+  ).toBe(200)
+  expect(
+    (
+      await request(`/api/projects/grist-kit/threads/${thread.id}/messages/${aliceMessage}`, {
+        method: 'DELETE',
+        headers: alice,
+      })
+    ).status,
+  ).toBe(200)
   const after = await request(`/api/projects/grist-kit/threads?page=${encodeURIComponent(page)}`, { headers: alice })
-  expect(((await after.json()) as any).threads).toEqual([])
+  expect((await body(after)).threads).toEqual([])
   const anchors = (await grist('/tables/Anchors/records')) as { records: { fields: { Quote: string } }[] }
-  expect(anchors.records.some((r) => r.fields.Quote === 'Node 18 or later')).toBe(false)
+  expect(anchors.records.some(r => r.fields.Quote === 'Node 18 or later')).toBe(false)
 })
 
 test('validates input', async () => {
@@ -214,5 +276,17 @@ test('validates input', async () => {
   expect((await post({ page: 'p', anchor: { quote: 'q' }, body: 'x'.repeat(5001) })).status).toBe(400)
   // A suggestion may come without a comment.
   expect((await post({ page: 'p', anchor: { quote: 'q' }, suggestion: 'r', body: '' })).status).toBe(201)
-  expect((await request('/api/projects/grist-kit/threads/99999/messages', { method: 'POST', headers: alice, json: { body: 'x' } })).status).toBe(404)
+  expect(
+    (
+      await request('/api/projects/grist-kit/threads/99999/messages', {
+        method: 'POST',
+        headers: alice,
+        json: { body: 'x' },
+      })
+    ).status,
+  ).toBe(404)
 })
+
+function body(response: Response) {
+  return response.json() as Promise<{ thread: Thread; threads: Thread[] }>
+}

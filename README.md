@@ -24,7 +24,9 @@ A "💬 Review" button appears in the bottom-right corner. Opening the panel set
 
 ```css
 @media (min-width: 768px) {
-  html[data-docs-review='open'] body { margin-right: var(--docs-review-width); }
+  html[data-docs-review="open"] body {
+    margin-right: var(--docs-review-width);
+  }
 }
 ```
 
@@ -41,13 +43,13 @@ cd server
 GRIST_DOC_URL=https://grist.example.com/api/docs/<docId> GRIST_API_KEY=<key> bun src/setup-grist.ts
 ```
 
-| Table | Columns |
-| --- | --- |
-| **Projects** | `Project` (id used in `data-project`), `Origins` (sites allowed to embed the widget, one per line, e.g. `https://docs.dt.in.th`) |
-| **Members** | `Project` (a project id, or `*` for all projects), `Email` (Google account allowed to review) |
-| **Threads** | `Project`, `Page`, `Context`, `Commit`, `Url`, `Status` (`open`/`resolved`), `Suggestion` (replacement text, empty for plain comments), `CreatedBy`, `CreatedAt` |
-| **Anchors** | `Thread` → Threads, `Context`, `Quote`, `Prefix`, `Suffix`, `Commit`, `CreatedBy`, `CreatedAt` |
-| **Messages** | `Thread` → Threads, `Author` (email, or e.g. `agent:claude`), `AuthorName`, `Body`, `CreatedAt` |
+| Table        | Columns                                                                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Projects** | `Project` (id used in `data-project`), `Origins` (sites allowed to embed the widget, one per line, e.g. `https://docs.dt.in.th`)                                 |
+| **Members**  | `Project` (a project id, or `*` for all projects), `Email` (Google account allowed to review)                                                                    |
+| **Threads**  | `Project`, `Page`, `Context`, `Commit`, `Url`, `Status` (`open`/`resolved`), `Suggestion` (replacement text, empty for plain comments), `CreatedBy`, `CreatedAt` |
+| **Anchors**  | `Thread` → Threads, `Context`, `Quote`, `Prefix`, `Suffix`, `Commit`, `CreatedBy`, `CreatedAt`                                                                   |
+| **Messages** | `Thread` → Threads, `Author` (email, or e.g. `agent:claude`), `AuthorName`, `Body`, `CreatedAt`                                                                  |
 
 Reading also requires sign-in; only people listed in **Members** can see or write comments.
 
@@ -73,13 +75,13 @@ docker run -p 8080:8080 \
   ghcr.io/dtinth/docs-review-server
 ```
 
-| Variable | |
-| --- | --- |
+| Variable                         |                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
 | `GRIST_DOC_URL`, `GRIST_API_KEY` | The Grist document. The browser never talks to Grist; only the server holds the key. |
-| `FIREBASE_PROJECT_ID` | Firebase project whose ID tokens are accepted. |
-| `SESSION_SECRET` | Signs the API's own session tokens (valid 14 days). Changing it signs everyone out. |
-| `WIDGET_ORIGINS` | Where `signin.html` is hosted; only that origin may exchange sign-ins for sessions. |
-| `PORT` | Default `8080`. |
+| `FIREBASE_PROJECT_ID`            | Firebase project whose ID tokens are accepted.                                       |
+| `SESSION_SECRET`                 | Signs the API's own session tokens (valid 14 days). Changing it signs everyone out.  |
+| `WIDGET_ORIGINS`                 | Where `signin.html` is hosted; only that origin may exchange sign-ins for sessions.  |
+| `PORT`                           | Default `8080`.                                                                      |
 
 ## How sign-in works
 
@@ -97,9 +99,10 @@ Tools are pinned in `mise.toml` (Bun, Node, and Java for the Firebase Auth emula
 ```sh
 docker run -d -p 8484:8484 -e GRIST_IN_SERVICE=true gristlabs/grist   # local Grist for tests
 
+bun install && bun run lint              # lint + format check (bun run fix to apply)
 cd server && bun install && bun test     # API tests against local Grist
 cd widget && bun install && bun test src # anchoring tests
 cd e2e && bun install && PATH="$PWD/node_modules/.bin:$PATH" bunx playwright test
 ```
 
-The end-to-end test runs the Firebase Auth emulator, the API, the widget and a sample docs site on separate origins, signs in through the real popup flow, and comments, suggests, replies and resolves.
+The end-to-end test runs the Firebase Auth emulator, the API, the widget and a sample docs site on separate origins, signs in through the real popup and token exchange (emulator builds of `signin.html` take the account by `prompt()` instead of Google's UI), and comments, suggests, replies and resolves.

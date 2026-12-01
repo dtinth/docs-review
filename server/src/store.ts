@@ -55,23 +55,7 @@ export class GristStore {
   /** Allowed origins for a project, or null if the project does not exist. */
   async origins(project: string): Promise<string[] | null> {
     if (!this.projectCache || this.now() - this.projectCache.at > CACHE_MS) {
-      const value = this.doc
-        .table('Projects')
-        .list()
-        .then(
-          (rows) =>
-            new Map(
-              rows
-                .filter((r) => r.Project)
-                .map((r) => [
-                  r.Project!.trim(),
-                  (r.Origins ?? '')
-                    .split(/\s+/)
-                    .map((o) => o.trim().replace(/\/+$/, ''))
-                    .filter(Boolean),
-                ]),
-            ),
-        )
+      const value = this.doc.table('Projects').list().then(projectOrigins)
       value.catch(() => (this.projectCache = undefined))
       this.projectCache = { at: this.now(), value }
     }
@@ -83,15 +67,15 @@ export class GristStore {
       const value = this.doc
         .table('Members')
         .list()
-        .then((rows) =>
-          rows.map((r) => ({ project: (r.Project ?? '').trim(), email: (r.Email ?? '').trim().toLowerCase() })),
+        .then(rows =>
+          rows.map(r => ({ project: (r.Project ?? '').trim(), email: (r.Email ?? '').trim().toLowerCase() })),
         )
       value.catch(() => (this.memberCache = undefined))
       this.memberCache = { at: this.now(), value }
     }
     const members = await this.memberCache.value
     const needle = email.toLowerCase()
-    return members.some((m) => m.email === needle && (m.project === project || m.project === '*'))
+    return members.some(m => m.email === needle && (m.project === project || m.project === '*'))
   }
 
   async threads(project: string, page: string): Promise<Thread[]> {
@@ -101,19 +85,19 @@ export class GristStore {
 
   async thread(project: string, id: number): Promise<Thread | null> {
     const rows = await this.doc.table('Threads').list({ filter: { Project: [project] } })
-    const row = rows.find((r) => r.id === id)
-    return row ? (await this.hydrate([row]))[0] : null
+    const row = rows.find(r => r.id === id)
+    return row ? ((await this.hydrate([row]))[0] ?? null) : null
   }
 
   private async hydrate(rows: Read<Schema['Threads']>[]): Promise<Thread[]> {
     if (rows.length === 0) return []
-    const ids = rows.map((r) => r.id)
+    const ids = rows.map(r => r.id)
     const [anchors, messages] = await Promise.all([
       this.doc.table('Anchors').list({ filter: { Thread: ids } }),
       this.doc.table('Messages').list({ filter: { Thread: ids } }),
     ])
     return rows
-      .map((r) => ({
+      .map(r => ({
         id: r.id,
         page: r.Page ?? '',
         context: r.Context ?? '',
@@ -124,9 +108,9 @@ export class GristStore {
         createdBy: r.CreatedBy ?? '',
         createdAt: r.CreatedAt ?? 0,
         anchors: anchors
-          .filter((a) => a.Thread === r.id)
+          .filter(a => a.Thread === r.id)
           .sort((a, b) => a.id - b.id)
-          .map((a) => ({
+          .map(a => ({
             context: a.Context ?? '',
             commit: a.Commit ?? '',
             quote: a.Quote ?? '',
@@ -135,9 +119,9 @@ export class GristStore {
             createdAt: a.CreatedAt ?? 0,
           })),
         messages: messages
-          .filter((m) => m.Thread === r.id)
+          .filter(m => m.Thread === r.id)
           .sort((a, b) => a.id - b.id)
-          .map((m) => ({
+          .map(m => ({
             id: m.id,
             author: m.Author ?? '',
             authorName: m.AuthorName ?? m.Author ?? '',
@@ -150,19 +134,21 @@ export class GristStore {
 
   async createThread(project: string, author: { email: string; name: string }, input: NewThread): Promise<number> {
     const now = this.seconds()
-    const [id] = await this.doc.table('Threads').insert([
-      {
-        Project: project,
-        Page: input.page,
-        Context: input.context,
-        Commit: input.commit,
-        Url: input.url,
-        Status: 'open',
-        Suggestion: input.suggestion,
-        CreatedBy: author.email,
-        CreatedAt: now,
-      },
-    ])
+    const id = onlyId(
+      await this.doc.table('Threads').insert([
+        {
+          Project: project,
+          Page: input.page,
+          Context: input.context,
+          Commit: input.commit,
+          Url: input.url,
+          Status: 'open',
+          Suggestion: input.suggestion,
+          CreatedBy: author.email,
+          CreatedAt: now,
+        },
+      ]),
+    )
     await Promise.all([
       this.doc.table('Anchors').insert([
         {
@@ -182,10 +168,12 @@ export class GristStore {
   }
 
   async addMessage(thread: number, author: { email: string; name: string }, body: string): Promise<number> {
-    const [id] = await this.doc.table('Messages').insert([
-      { Thread: thread, Author: author.email, AuthorName: author.name, Body: body, CreatedAt: this.seconds() },
-    ])
-    return id
+    const ids = await this.doc
+      .table('Messages')
+      .insert([
+        { Thread: thread, Author: author.email, AuthorName: author.name, Body: body, CreatedAt: this.seconds() },
+      ])
+    return onlyId(ids)
   }
 
   async setStatus(thread: number, status: 'open' | 'resolved'): Promise<void> {
@@ -195,10 +183,30 @@ export class GristStore {
   /** Deletes a message; deleting a thread's last message deletes the thread. */
   async deleteMessage(thread: Thread, messageId: number): Promise<void> {
     await this.doc.table('Messages').delete([messageId])
-    if (thread.messages.every((m) => m.id === messageId)) {
+    if (thread.messages.every(m => m.id === messageId)) {
       const anchors = await this.doc.table('Anchors').list({ filter: { Thread: [thread.id] } })
-      if (anchors.length) await this.doc.table('Anchors').delete(anchors.map((a) => a.id))
+      if (anchors.length) await this.doc.table('Anchors').delete(anchors.map(a => a.id))
       await this.doc.table('Threads').delete([thread.id])
     }
   }
+}
+
+export function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '')
+}
+
+/** Project id → allowed origins (one per line or space-separated in the Origins cell). */
+function projectOrigins(rows: { Project?: string | null; Origins?: string | null }[]): Map<string, string[]> {
+  const map = new Map<string, string[]>()
+  for (const row of rows) {
+    if (!row.Project) continue
+    map.set(row.Project.trim(), (row.Origins ?? '').split(/\s+/).map(normalizeOrigin).filter(Boolean))
+  }
+  return map
+}
+
+function onlyId(ids: number[]): number {
+  const [id] = ids
+  if (id === undefined) throw new Error('Grist did not return the new row id')
+  return id
 }

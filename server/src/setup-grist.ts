@@ -8,8 +8,8 @@ export async function setupGrist(docUrl: string, apiKey?: string): Promise<strin
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`
   const existing = await fetch(`${docUrl}/tables`, { headers })
   if (!existing.ok) throw new Error(`GET tables: ${existing.status} ${await existing.text()}`)
-  const have = new Set(((await existing.json()) as { tables: { id: string }[] }).tables.map((t) => t.id))
-  const missing = gristTableDefinitions().filter((t) => !have.has(t.id))
+  const have = new Set(((await existing.json()) as { tables: { id: string }[] }).tables.map(t => t.id))
+  const missing = gristTableDefinitions().filter(t => !have.has(t.id))
   if (missing.length > 0) {
     const res = await fetch(`${docUrl}/tables`, {
       method: 'POST',
@@ -18,7 +18,7 @@ export async function setupGrist(docUrl: string, apiKey?: string): Promise<strin
     })
     if (!res.ok) throw new Error(`POST tables: ${res.status} ${await res.text()}`)
   }
-  return missing.map((t) => t.id)
+  return missing.map(t => t.id)
 }
 
 if (import.meta.main) {
