@@ -14,7 +14,7 @@ Highlight-and-comment review for documentation sites, like suggestions in Google
 <script async src="https://dtinth.github.io/docs-review/review.js" data-project="my-project" data-api="https://docs-review.dt.in.th"></script>
 ```
 
-- `data-project`: the project id in Grist. `data-api`: the API server.
+- `data-project`: the project id in Grist. `data-api`: the API server. Optional `data-color-scheme="dark"` or `"light"` fixes the panel's colours to match the site; by default it follows the reader's OS setting.
 - `docs-review:page`: a stable id for the page, so comments follow it across URLs (previews, trailing slashes, `index.html`). Defaults to the URL path.
 - `docs-review:context`: which build this is, e.g. `prod` or `pr-8`. Comments started on any build show on every build of the same page; the context records where each was made and helps match reworded text (see [Anchors](#anchors)). Optional.
 - `docs-review:commit`: the source commit of this build. Optional, but it tells agents which version of the text a comment was about.

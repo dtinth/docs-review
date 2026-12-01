@@ -4,6 +4,7 @@
 //   <meta name="docs-review:context" content="pr-8">          where this build is (default: "")
 //   <meta name="docs-review:commit" content="abc123">         build commit (default: "")
 //   <script async src=".../review.js" data-project="grist-kit" data-api="https://docs-review.dt.in.th"></script>
+//   (optional data-color-scheme="dark" or "light" on the script tag; default follows the OS)
 
 export type Config = {
   project: string
@@ -13,6 +14,7 @@ export type Config = {
   context: string
   commit: string
   root: Element
+  colorScheme: 'light' | 'dark' | null
 }
 
 function meta(name: string): string | null {
@@ -30,6 +32,7 @@ export function readConfig(script: HTMLScriptElement): Config {
     page: meta('page') || location.pathname,
     context: meta('context') ?? '',
     commit: meta('commit') ?? '',
+    colorScheme: script.dataset.colorScheme === 'dark' || script.dataset.colorScheme === 'light' ? script.dataset.colorScheme : null,
     root: document.querySelector('[data-docs-review-root]') ?? document.querySelector('main') ?? document.body,
   }
 }
