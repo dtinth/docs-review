@@ -14,13 +14,15 @@ export const CSS_TEXT = `
   color: var(--fg);
 }
 @media (prefers-color-scheme: dark) {
-  .root {
-    --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --card: #151b23; --border: #3d444d;
+  .root:not(.light) { --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --card: #151b23; --border: #3d444d;
     --accent: #4493f8; --accent-fg: #ffffff; --danger: #f85149;
     --del-fg: #ffa198; --del-bg: rgba(248, 81, 73, 0.15); --ins-fg: #7ee787; --ins-bg: rgba(46, 160, 67, 0.15);
-    --quote: #d29922;
-  }
+    --quote: #d29922; }
 }
+.root.dark { --fg: #e6edf3; --muted: #9198a1; --bg: #0d1117; --card: #151b23; --border: #3d444d;
+    --accent: #4493f8; --accent-fg: #ffffff; --danger: #f85149;
+    --del-fg: #ffa198; --del-bg: rgba(248, 81, 73, 0.15); --ins-fg: #7ee787; --ins-bg: rgba(46, 160, 67, 0.15);
+    --quote: #d29922; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .btn { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); font-size: 13px; }
 .btn:hover { border-color: var(--muted); }

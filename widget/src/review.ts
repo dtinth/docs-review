@@ -278,7 +278,7 @@ function App({ config, host }: { config: Config; host: HTMLElement }) {
   }
 
   if (!open) {
-    return html`<div class="root">
+    return html`<div class=${`root ${config.colorScheme ?? ''}`}>
       <button class="launcher" onClick=${() => setOpen(true)} title="Open the review panel">
         💬 Review${loaded && openCount ? html`<span class="badge">${openCount}</span>` : ''}
       </button>
@@ -287,7 +287,7 @@ function App({ config, host }: { config: Config; host: HTMLElement }) {
 
   const draftValid = draft && (draft.mode === 'suggest' ? draft.suggestion !== draft.anchor.quote || draft.body.trim() : draft.body.trim())
 
-  return html`<div class="root">
+  return html`<div class=${`root ${config.colorScheme ?? ''}`}>
     <aside class="panel" aria-label="Review">
       <div class="header">
         <span class="title">💬 Review</span>
