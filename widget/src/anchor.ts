@@ -19,17 +19,18 @@ export class TextIndex {
     const chars: string[] = []
     const nodeOf: number[] = []
     const offsetOf: number[] = []
-    const walker = root.ownerDocument!.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const walker = (root.ownerDocument ?? document).createTreeWalker(root, NodeFilter.SHOW_TEXT)
     let lastWasSpace = true
     for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
       const parent = node.parentElement
-      if (!parent || parent.closest(SKIP) || (exclude && exclude.contains(node))) continue
+      if (!parent || parent.closest(SKIP) || exclude?.contains(node)) continue
       const value = node.data
       const nodeIndex = this.nodes.push(node) - 1
       for (let i = 0; i < value.length; i++) {
-        const space = /\s/.test(value[i])
+        const char = value.charAt(i)
+        const space = /\s/.test(char)
         if (space && lastWasSpace) continue
-        chars.push(space ? ' ' : value[i])
+        chars.push(space ? ' ' : char)
         nodeOf.push(nodeIndex)
         offsetOf.push(i)
         lastWasSpace = space
@@ -41,7 +42,15 @@ export class TextIndex {
   }
 
   private node(i: number): Text {
-    return this.nodes[this.nodeOf[i]]
+    const node = this.nodes[this.nodeOf[i] ?? -1]
+    if (!node) throw new RangeError(`No text at index ${i}`)
+    return node
+  }
+
+  private offset(i: number): number {
+    const offset = this.offsetOf[i]
+    if (offset === undefined) throw new RangeError(`No text at index ${i}`)
+    return offset
   }
 
   /** First index in [0, length] for which `pred` holds (pred must be monotonic). */
@@ -58,17 +67,17 @@ export class TextIndex {
 
   /** Character offsets [start, end) covered by `range`, trimmed of spaces. */
   offsetsOf(range: Range): [number, number] | null {
-    let start = this.search((i) => range.comparePoint(this.node(i), this.offsetOf[i]) >= 0)
-    let end = this.search((i) => range.comparePoint(this.node(i), this.offsetOf[i] + 1) > 0)
+    let start = this.search(i => range.comparePoint(this.node(i), this.offset(i)) >= 0)
+    let end = this.search(i => range.comparePoint(this.node(i), this.offset(i) + 1) > 0)
     while (start < end && this.text[start] === ' ') start++
     while (end > start && this.text[end - 1] === ' ') end--
     return start < end ? [start, end] : null
   }
 
   rangeOf(start: number, end: number): Range {
-    const range = this.nodes[0].ownerDocument.createRange()
-    range.setStart(this.node(start), this.offsetOf[start])
-    range.setEnd(this.node(end - 1), this.offsetOf[end - 1] + 1)
+    const range = this.node(start).ownerDocument.createRange()
+    range.setStart(this.node(start), this.offset(start))
+    range.setEnd(this.node(end - 1), this.offset(end - 1) + 1)
     return range
   }
 }

@@ -3,7 +3,7 @@ name: Widget site
 on:
   push:
     branches: [main]
-    paths: ['widget/**', '.github/workflows/pages.yml']
+    paths: ["widget/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 concurrency:

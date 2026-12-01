@@ -1,6 +1,6 @@
 // Firebase ID token verification and the API's own session tokens.
 
-import { createRemoteJWKSet, decodeJwt, jwtVerify, SignJWT, type JWTPayload } from 'jose'
+import { createRemoteJWKSet, decodeJwt, type JWTPayload, jwtVerify, SignJWT } from 'jose'
 
 export type Identity = { email: string; name: string }
 
@@ -16,7 +16,7 @@ const GOOGLE_JWKS = 'https://www.googleapis.com/service_accounts/v1/jwk/secureto
 export function firebaseVerifier(projectId: string, options: { emulator?: boolean } = {}): IdTokenVerifier {
   const issuer = `https://securetoken.google.com/${projectId}`
   const jwks = options.emulator ? null : createRemoteJWKSet(new URL(GOOGLE_JWKS))
-  return async (idToken) => {
+  return async idToken => {
     let payload: JWTPayload
     if (jwks) {
       payload = (await jwtVerify(idToken, jwks, { issuer, audience: projectId })).payload

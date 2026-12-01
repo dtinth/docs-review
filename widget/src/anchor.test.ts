@@ -1,5 +1,5 @@
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
 beforeAll(() => GlobalRegistrator.register())
 afterAll(() => GlobalRegistrator.unregister())
@@ -31,7 +31,7 @@ test('round-trips a selection spanning elements', () => {
   const root = page('<p>Install it.</p><p>Then <code>connect()</code> once.</p>')
   const index = new TextIndex(root)
   const [p1, p2] = root.querySelectorAll('p')
-  const range = select(p1.firstChild!, 8, 2, p2.querySelector('code')!.firstChild!)
+  const range = select(p1!.firstChild!, 8, 2, p2!.querySelector('code')!.firstChild!)
   const selector = describe(index, range)!
   expect(selector.quote).toBe('it.Then co')
   const found = locate(new TextIndex(root), selector)!

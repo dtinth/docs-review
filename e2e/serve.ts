@@ -27,12 +27,24 @@ const env = {
   VITE_ALLOWED_APIS: API,
 }
 for (const config of ['vite.config.ts', 'vite.review.config.ts']) {
-  const build = Bun.spawnSync(['bunx', 'vite', 'build', '-c', config, '--outDir', distDir, ...(config === 'vite.config.ts' ? ['--emptyOutDir'] : [])], {
-    cwd: widgetDir,
-    env,
-    stdout: 'inherit',
-    stderr: 'inherit',
-  })
+  const build = Bun.spawnSync(
+    [
+      'bunx',
+      'vite',
+      'build',
+      '-c',
+      config,
+      '--outDir',
+      distDir,
+      ...(config === 'vite.config.ts' ? ['--emptyOutDir'] : []),
+    ],
+    {
+      cwd: widgetDir,
+      env,
+      stdout: 'inherit',
+      stderr: 'inherit',
+    },
+  )
   if (build.exitCode !== 0) process.exit(1)
 }
 
@@ -52,7 +64,7 @@ for (const [table, records] of Object.entries({
   await fetch(`${docUrl}/tables/${table}/records`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ records: records.map((fields) => ({ fields })) }),
+    body: JSON.stringify({ records: records.map(fields => ({ fields })) }),
   })
 }
 console.log(`Grist doc: ${docUrl}`)

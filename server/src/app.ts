@@ -8,9 +8,9 @@
 //   PATCH /api/projects/:p/threads/:id                    { status: "open" | "resolved" }
 //   DELETE /api/projects/:p/threads/:id/messages/:mid     delete your own message
 
-import { Hono, type Context } from 'hono'
-import type { IdTokenVerifier, Identity, Sessions } from './auth'
-import type { GristStore, NewThread } from './store'
+import { type Context, Hono } from 'hono'
+import type { Identity, IdTokenVerifier, Sessions } from './auth'
+import { type GristStore, type NewThread, normalizeOrigin } from './store'
 
 export type AppOptions = {
   store: GristStore
@@ -33,11 +33,11 @@ class HttpError extends Error {
 }
 
 function str(value: unknown, name: string, max: number, options: { required?: boolean } = {}): string {
-  if (value === undefined || value === null) value = ''
-  if (typeof value !== 'string') throw new HttpError(400, 'invalid', `${name} must be a string`)
-  if (value.length > max) throw new HttpError(400, 'invalid', `${name} is too long`)
-  if (options.required && !value.trim()) throw new HttpError(400, 'invalid', `${name} is required`)
-  return value
+  const text = value ?? ''
+  if (typeof text !== 'string') throw new HttpError(400, 'invalid', `${name} must be a string`)
+  if (text.length > max) throw new HttpError(400, 'invalid', `${name} is too long`)
+  if (options.required && !text.trim()) throw new HttpError(400, 'invalid', `${name} is required`)
+  return text
 }
 
 function corsHeaders(origin: string): Record<string, string> {
@@ -61,8 +61,8 @@ export function createApp(options: AppOptions) {
     return c.json({ error: 'internal', message: 'Internal error' }, 500)
   })
 
-  app.get('/', (c) => c.text('docs-review API\n'))
-  app.get('/health', (c) => c.text('ok\n'))
+  app.get('/', c => c.text('docs-review API\n'))
+  app.get('/health', c => c.text('ok\n'))
 
   // Sign-in exchange. Only the widget's sign-in popup may call this, and it
   // states which docs origin asked; that origin must belong to the project.
@@ -72,11 +72,11 @@ export function createApp(options: AppOptions) {
       return c.json({ error: 'origin', message: 'Sign-in must come from the docs-review popup' }, 403)
     }
     if (c.req.method === 'OPTIONS') return c.body(null, 204, corsHeaders(origin))
-    await next()
     for (const [k, v] of Object.entries(corsHeaders(origin))) c.header(k, v)
+    return next()
   })
 
-  app.post('/api/session', async (c) => {
+  app.post('/api/session', async c => {
     const input = await json(c)
     const project = str(input.project, 'project', LIMITS.short, { required: true })
     const origin = normalizeOrigin(str(input.origin, 'origin', LIMITS.url, { required: true }))
@@ -90,45 +90,50 @@ export function createApp(options: AppOptions) {
     if (!origins) throw new HttpError(404, 'no-project', `Unknown project ${project}`)
     if (!origins.includes(origin)) throw new HttpError(403, 'origin', `${origin} is not allowed for ${project}`)
     if (!(await store.isMember(project, identity.email))) {
-      return c.json({ error: 'not-member', message: `${identity.email} is not on the reviewer list`, email: identity.email }, 403)
+      return c.json(
+        { error: 'not-member', message: `${identity.email} is not on the reviewer list`, email: identity.email },
+        403,
+      )
     }
     const session = await sessions.issue(identity)
     return c.json({ ...session, email: identity.email, name: identity.name })
   })
 
   // Project routes: CORS from the project's origins, session + membership required.
+  async function authenticate(project: string, authorization: string | undefined): Promise<Identity> {
+    const token = authorization?.match(/^Bearer (.+)$/)?.[1]
+    if (!token) throw new HttpError(401, 'signed-out', 'Sign in first')
+    const identity = await sessions.verify(token).catch(() => {
+      throw new HttpError(401, 'signed-out', 'Session expired; sign in again')
+    })
+    if (!(await store.isMember(project, identity.email))) {
+      throw new HttpError(403, 'not-member', `${identity.email} is not on the reviewer list`)
+    }
+    return identity
+  }
+
   app.use('/api/projects/:project/*', async (c, next) => {
     const project = c.req.param('project')
     const origins = await store.origins(project)
     const origin = c.req.header('Origin')
     const allowed = origin && origins?.includes(normalizeOrigin(origin)) ? origin : null
     if (origin && !allowed) return c.json({ error: 'origin', message: 'Origin not allowed' }, 403)
-    if (c.req.method === 'OPTIONS') return c.body(null, 204, allowed ? corsHeaders(allowed) : {})
-    if (allowed) for (const [k, v] of Object.entries(corsHeaders(allowed))) c.header(k, v)
+    const cors = allowed ? corsHeaders(allowed) : {}
+    if (c.req.method === 'OPTIONS') return c.body(null, 204, cors)
+    for (const [k, v] of Object.entries(cors)) c.header(k, v)
     if (!origins) throw new HttpError(404, 'no-project', `Unknown project ${project}`)
-    const token = c.req.header('Authorization')?.match(/^Bearer (.+)$/)?.[1]
-    if (!token) throw new HttpError(401, 'signed-out', 'Sign in first')
-    let identity: Identity
-    try {
-      identity = await sessions.verify(token)
-    } catch {
-      throw new HttpError(401, 'signed-out', 'Session expired; sign in again')
-    }
-    if (!(await store.isMember(project, identity.email))) {
-      throw new HttpError(403, 'not-member', `${identity.email} is not on the reviewer list`)
-    }
-    c.set('identity', identity)
-    await next()
+    c.set('identity', await authenticate(project, c.req.header('Authorization')))
+    return next()
   })
 
-  app.get('/api/projects/:project/me', (c) => c.json(c.get('identity')))
+  app.get('/api/projects/:project/me', c => c.json(c.get('identity')))
 
-  app.get('/api/projects/:project/threads', async (c) => {
+  app.get('/api/projects/:project/threads', async c => {
     const page = str(c.req.query('page'), 'page', LIMITS.page, { required: true })
     return c.json({ threads: await store.threads(c.req.param('project'), page) })
   })
 
-  app.post('/api/projects/:project/threads', async (c) => {
+  app.post('/api/projects/:project/threads', async c => {
     const input = await json(c)
     const anchor = (input.anchor ?? {}) as Record<string, unknown>
     const suggestion = input.suggestion == null ? null : str(input.suggestion, 'suggestion', LIMITS.body)
@@ -149,21 +154,21 @@ export function createApp(options: AppOptions) {
     return c.json({ thread: await store.thread(c.req.param('project'), id) }, 201)
   })
 
-  async function threadOr404(c: Context, id: string) {
-    const thread = await store.thread(c.req.param('project')!, Number(id))
+  async function threadOr404(project: string, id: string) {
+    const thread = await store.thread(project, Number(id))
     if (!thread) throw new HttpError(404, 'no-thread', 'Thread not found')
     return thread
   }
 
-  app.post('/api/projects/:project/threads/:id/messages', async (c) => {
-    const thread = await threadOr404(c, c.req.param('id'))
+  app.post('/api/projects/:project/threads/:id/messages', async c => {
+    const thread = await threadOr404(c.req.param('project'), c.req.param('id'))
     const input = await json(c)
     await store.addMessage(thread.id, c.get('identity'), str(input.body, 'body', LIMITS.body, { required: true }))
     return c.json({ thread: await store.thread(c.req.param('project'), thread.id) }, 201)
   })
 
-  app.patch('/api/projects/:project/threads/:id', async (c) => {
-    const thread = await threadOr404(c, c.req.param('id'))
+  app.patch('/api/projects/:project/threads/:id', async c => {
+    const thread = await threadOr404(c.req.param('project'), c.req.param('id'))
     const input = await json(c)
     if (input.status !== 'open' && input.status !== 'resolved') {
       throw new HttpError(400, 'invalid', 'status must be open or resolved')
@@ -172,11 +177,12 @@ export function createApp(options: AppOptions) {
     return c.json({ thread: await store.thread(c.req.param('project'), thread.id) })
   })
 
-  app.delete('/api/projects/:project/threads/:id/messages/:messageId', async (c) => {
-    const thread = await threadOr404(c, c.req.param('id'))
-    const message = thread.messages.find((m) => m.id === Number(c.req.param('messageId')))
+  app.delete('/api/projects/:project/threads/:id/messages/:messageId', async c => {
+    const thread = await threadOr404(c.req.param('project'), c.req.param('id'))
+    const message = thread.messages.find(m => m.id === Number(c.req.param('messageId')))
     if (!message) throw new HttpError(404, 'no-message', 'Message not found')
-    if (message.author !== c.get('identity').email) throw new HttpError(403, 'not-yours', 'You can only delete your own messages')
+    if (message.author !== c.get('identity').email)
+      throw new HttpError(403, 'not-yours', 'You can only delete your own messages')
     await store.deleteMessage(thread, message.id)
     return c.json({ thread: await store.thread(c.req.param('project'), thread.id) })
   })
@@ -184,14 +190,12 @@ export function createApp(options: AppOptions) {
   return app
 }
 
-function normalizeOrigin(origin: string): string {
-  return origin.trim().replace(/\/+$/, '')
-}
-
 async function json(c: Context): Promise<Record<string, unknown>> {
   try {
     const value = await c.req.json()
     if (value && typeof value === 'object' && !Array.isArray(value)) return value
-  } catch {}
+  } catch {
+    // Not JSON: same answer as JSON that isn't an object.
+  }
   throw new HttpError(400, 'invalid', 'Expected a JSON object')
 }
